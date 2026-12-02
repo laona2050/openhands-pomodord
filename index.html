@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>番茄钟 · 专注 25 分钟</title>
+<style>
+  :root {
+    --bg: #140d0c;
+    --text: #f7ece7;
+    --muted: #a89a94;
+    --line: rgba(255, 255, 255, .09);
+    --surface: rgba(255, 255, 255, .05);
+    --accent: #ff5a44;
+    --accent-soft: rgba(255, 90, 68, .18);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background:
+      radial-gradient(60% 50% at 15% 0%, rgba(255, 90, 68, .22), transparent 70%),
+      radial-gradient(55% 45% at 90% 100%, rgba(255, 161, 74, .14), transparent 70%),
+      var(--bg);
+    transition: background .6s ease;
+  }
+
+  body[data-mode="break"] {
+    --accent: #34d399;
+    --accent-soft: rgba(52, 211, 153, .16);
+    background:
+      radial-gradient(60% 50% at 15% 0%, rgba(52, 211, 153, .18), transparent 70%),
+      radial-gradient(55% 45% at 90% 100%, rgba(56, 189, 248, .12), transparent 70%),
+      #0c1412;
+  }
+
+  .card {
+    width: min(440px, 100%);
+    padding: 30px 28px 24px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .025));
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    text-align: center;
+  }
+
+  .card.celebrate { animation: celebrate .9s ease-out 2; }
+
+  @keyframes celebrate {
+    0% { box-shadow: 0 0 0 0 var(--accent-soft), 0 30px 80px rgba(0, 0, 0, .45); }
+    100% { box-shadow: 0 0 0 36px transparent, 0 30px 80px rgba(0, 0, 0, .45); }
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .32em;
+    color: var(--muted);
+    text-indent: .32em;
+  }
+
+  .brand .tomato { font-size: 17px; letter-spacing: 0; text-indent: 0; }
+
+  .modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 22px 0 6px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(0, 0, 0, .22);
+  }
+
+  .mode {
+    appearance: none;
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 6px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+    transition: background .25s ease, color .25s ease, transform .15s ease;
+  }
+
+  .mode:hover { color: var(--text); }
+
+  .mode:active { transform: scale(.98); }
+
+  .mode.active {
+    color: #fff;
+    background: linear-gradient(135deg, rgba(255, 122, 74, .95), var(--accent));
+    box-shadow: 0 6px 18px rgba(255, 90, 68, .28);
+  }
+
+  body[data-mode="break"] .mode.active {
+    background: linear-gradient(135deg, #5eead4, #10b981);
+    box-shadow: 0 6px 18px rgba(16, 185, 129, .25);
+    color: #052e22;
+  }
+
+  .dial-wrap {
+    position: relative;
+    width: min(300px, 76vw);
+    margin: 18px auto 8px;
+    aspect-ratio: 1;
+  }
+
+  .dial {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+    overflow: visible;
+  }
+
+  .track {
+    fill: none;
+    stroke: rgba(255, 255, 255, .07);
+    stroke-width: 9;
+  }
+
+  .progress {
+    fill: none;
+    stroke: url(#ringFocus);
+    stroke-width: 9;
+    stroke-linecap: round;
+    transition: stroke-dashoffset .18s linear;
+    filter: drop-shadow(0 0 8px rgba(255, 90, 68, .45));
+  }
+
+  body[data-mode="break"] .progress {
+    stroke: url(#ringBreak);
+    filter: drop-shadow(0 0 8px rgba(52, 211, 153, .4));
+  }
+
+  .readout {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .time {
+    font-size: clamp(52px, 17vw, 74px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+  }
+
+  .state {
+    min-height: 20px;
+    font-size: 13.5px;
+    color: var(--muted);
+    transition: color .3s ease;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 10px;
+    margin: 14px 0 0;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    height: 50px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    background: rgba(255, 255, 255, .055);
+    cursor: pointer;
+    transition: transform .12s ease, background .2s ease, opacity .2s ease, box-shadow .2s ease;
+  }
+
+  .btn:hover:not(:disabled) { background: rgba(255, 255, 255, .1); }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+
+  .btn.primary {
+    border-color: transparent;
+    color: #fff;
+    background: linear-gradient(135deg, #ff8a4a, var(--accent));
+    box-shadow: 0 10px 24px var(--accent-soft);
+  }
+
+  body[data-mode="break"] .btn.primary {
+    color: #052e22;
+    background: linear-gradient(135deg, #6ee7b7, #10b981);
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #ffa06a, var(--accent));
+    box-shadow: 0 12px 28px var(--accent-soft);
+  }
+
+  body[data-mode="break"] .btn.primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #86efac, #10b981);
+  }
+
+  .btn:disabled {
+    opacity: .38;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .stats {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .stats-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 7px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .stats-line strong {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    transition: color .4s ease;
+  }
+
+  .dots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    min-height: 22px;
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .dots .more {
+    align-self: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .hint {
+    margin: 16px 0 0;
+    font-size: 11.5px;
+    letter-spacing: .06em;
+    color: rgba(255, 255, 255, .26);
+  }
+
+  kbd {
+    padding: 1px 5px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, .5);
+  }
+
+  @media (max-width: 380px) {
+    .card { padding: 24px 18px 20px; border-radius: 22px; }
+    .controls { grid-template-columns: 1.2fr 1fr 1fr; }
+    .btn { font-size: 14px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body data-mode="focus">
+  <main class="card" id="card">
+    <div class="brand"><span class="tomato">🍅</span>番茄钟</div>
+
+    <div class="modes" role="group" aria-label="计时模式">
+      <button class="mode active" type="button" data-mode="focus" aria-pressed="true">专注 · 25 分钟</button>
+      <button class="mode" type="button" data-mode="break" aria-pressed="false">休息 · 5 分钟</button>
+    </div>
+
+    <div class="dial-wrap">
+      <svg class="dial" viewBox="0 0 280 280" aria-hidden="true">
+        <defs>
+          <linearGradient id="ringFocus" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffc25c"/>
+            <stop offset="55%" stop-color="#ff6b4a"/>
+            <stop offset="100%" stop-color="#ff2e63"/>
+          </linearGradient>
+          <linearGradient id="ringBreak" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#a7f3d0"/>
+            <stop offset="55%" stop-color="#34d399"/>
+            <stop offset="100%" stop-color="#0ea5a4"/>
+          </linearGradient>
+        </defs>
+        <circle class="track" cx="140" cy="140" r="120"/>
+        <circle class="progress" id="ring" cx="140" cy="140" r="120"/>
+      </svg>
+      <div class="readout">
+        <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+        <div class="state" id="state" aria-live="polite">准备开始</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="start" type="button">开始</button>
+      <button class="btn" id="pause" type="button" disabled>暂停</button>
+      <button class="btn" id="reset" type="button">重置</button>
+    </div>
+
+    <div class="stats">
+      <div class="stats-line">
+        <span>今日完成</span>
+        <strong id="count">0</strong>
+        <span>个番茄</span>
+      </div>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+    </div>
+
+    <p class="hint"><kbd>空格</kbd> 开始 / 暂停 · <kbd>R</kbd> 重置</p>
+  </main>
+
+<script>
+(function () {
+  'use strict';
+
+  var DURATIONS = { focus: 25 * 60 * 1000, break: 5 * 60 * 1000 };
+  var MODE_NAMES = { focus: '专注', break: '休息' };
+  var STORAGE_KEY = 'pomodoro.daily';
+  var CIRC = 2 * Math.PI * 120;
+
+  var els = {
+    time: document.getElementById('time'),
+    state: document.getElementById('state'),
+    ring: document.getElementById('ring'),
+    start: document.getElementById('start'),
+    pause: document.getElementById('pause'),
+    reset: document.getElementById('reset'),
+    count: document.getElementById('count'),
+    dots: document.getElementById('dots'),
+    card: document.getElementById('card'),
+    modes: Array.prototype.slice.call(document.querySelectorAll('.mode'))
+  };
+
+  els.ring.style.strokeDasharray = String(CIRC);
+
+  var mode = 'focus';
+  var remaining = DURATIONS[mode];
+  var running = false;
+  var endAt = 0;
+  var timer = null;
+  var stateText = '准备开始';
+  var count = loadCount();
+  var countDate = dateKey();
+
+  function dateKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function loadCount() {
+    try {
+      var data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (data && data.date === dateKey() && typeof data.count === 'number') {
+        return Math.max(0, Math.floor(data.count));
+      }
+    } catch (e) { /* 本地存储不可用时按 0 处理 */ }
+    return 0;
+  }
+
+  function saveCount() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ date: dateKey(), count: count }));
+    } catch (e) { /* 忽略隐私模式等写入失败 */ }
+  }
+
+  function format(ms) {
+    var total = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function syncDay() {
+    var today = dateKey();
+    if (today !== countDate) {
+      countDate = today;
+      count = loadCount();
+      els.count.textContent = String(count);
+      renderDots();
+    }
+  }
+
+  function renderDots() {
+    var shown = Math.min(count, 12);
+    var html = '';
+    for (var i = 0; i < shown; i++) html += '🍅';
+    if (count > shown) html += '<span class="more">+' + (count - shown) + '</span>';
+    els.dots.innerHTML = html;
+  }
+
+  function paint() {
+    els.time.textContent = format(remaining);
+    els.ring.style.strokeDashoffset = String(CIRC * (1 - remaining / DURATIONS[mode]));
+    document.title = running
+      ? format(remaining) + ' · ' + MODE_NAMES[mode] + '中'
+      : '番茄钟 · ' + MODE_NAMES[mode] + ' ' + Math.round(DURATIONS[mode] / 60000) + ' 分钟';
+  }
+
+  function updateButtons() {
+    els.start.disabled = running;
+    els.pause.disabled = !running;
+    els.start.textContent = remaining === DURATIONS[mode] ? '开始' : '继续';
+  }
+
+  function updateModes() {
+    els.modes.forEach(function (btn) {
+      var active = btn.dataset.mode === mode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    document.body.dataset.mode = mode;
+  }
+
+  function render() {
+    paint();
+    els.state.textContent = stateText;
+    els.count.textContent = String(count);
+    renderDots();
+    updateButtons();
+    updateModes();
+  }
+
+  /* ---------- 提示音（Web Audio，无需外部音频文件） ---------- */
+
+  var audioCtx = null;
+
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function tone(freq, at, dur, volume) {
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, at);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(at);
+    osc.stop(at + dur + 0.03);
+  }
+
+  function playChime() {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + 0.03;
+    tone(659.25, t, 0.24, 0.25);
+    tone(783.99, t + 0.24, 0.24, 0.25);
+    tone(1046.50, t + 0.48, 0.65, 0.22);
+    tone(783.99, t + 0.48, 0.65, 0.10);
+  }
+
+  /* ---------- 计时控制 ---------- */
+
+  function tick() {
+    syncDay();
+    var left = endAt - performance.now();
+    if (left <= 0) {
+      remaining = 0;
+      finish();
+      return;
+    }
+    remaining = left;
+    paint();
+  }
+
+  function start() {
+    if (running) return;
+    ensureAudio();
+    syncDay();
+    running = true;
+    endAt = performance.now() + remaining;
+    timer = window.setInterval(tick, 100);
+    stateText = mode === 'focus' ? '专注中，保持节奏' : '休息中，放松一下';
+    render();
+  }
+
+  function pause() {
+    if (!running) return;
+    remaining = Math.max(0, endAt - performance.now());
+    running = false;
+    window.clearInterval(timer);
+    timer = null;
+    stateText = '已暂停';
+    render();
+  }
+
+  function reset() {
+    running = false;
+    window.clearInterval(timer);
+    timer = null;
+    remaining = DURATIONS[mode];
+    stateText = '准备开始';
+    render();
+  }
+
+  function finish() {
+    running = false;
+    window.clearInterval(timer);
+    timer = null;
+    playChime();
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+
+    if (mode === 'focus') {
+      syncDay();
+      count += 1;
+      saveCount();
+      mode = 'break';
+      stateText = '专注完成 🎉 休息 5 分钟';
+      els.card.classList.remove('celebrate');
+      void els.card.offsetWidth;
+      els.card.classList.add('celebrate');
+    } else {
+      mode = 'focus';
+      stateText = '休息结束，开始下一个番茄吧';
+    }
+
+    remaining = DURATIONS[mode];
+    render();
+  }
+
+  function setMode(next) {
+    running = false;
+    window.clearInterval(timer);
+    timer = null;
+    mode = next;
+    remaining = DURATIONS[mode];
+    stateText = '准备开始';
+    render();
+  }
+
+  /* ---------- 事件绑定 ---------- */
+
+  els.start.addEventListener('click', start);
+  els.pause.addEventListener('click', pause);
+  els.reset.addEventListener('click', reset);
+  els.modes.forEach(function (btn) {
+    btn.addEventListener('click', function () { setMode(btn.dataset.mode); });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var onButton = e.target && e.target.closest && e.target.closest('button');
+    if (e.code === 'Space' && !onButton) {
+      e.preventDefault();
+      running ? pause() : start();
+    } else if ((e.key === 'r' || e.key === 'R') && !onButton) {
+      reset();
+    }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && running) tick();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
